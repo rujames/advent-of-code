@@ -1,8 +1,10 @@
-def rotate(x: str, n: int) -> str:
-    return x[n:] + x[:n]
+from itertools import count, cycle, dropwhile, islice
 
 program = open("inputs/02.txt").read().strip()
 initial_weights = "oygbvr"
+
+def rotate(x: str, n: int) -> str:
+    return x[n:] + x[:n]
 
 def program_distance(program: str) -> int:
     distance = 0
@@ -22,3 +24,14 @@ def part_two(program: str) -> int:
 
 print(part_one(program))
 print(part_two(program))
+
+# Bonus: modelling the waypoint sequence as an infinite iterator
+
+def part_one_alt(program: str) -> int:
+    waypoints = zip(cycle("roygbv"), count())
+    _, distance = next(waypoints)
+    for char in program:
+        _, distance = next(filter(lambda w: w[0] == char, waypoints))
+    return distance
+
+print(part_one_alt(program))

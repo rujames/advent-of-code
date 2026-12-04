@@ -1,3 +1,5 @@
+from itertools import count
+
 barcodes = open("inputs/04.txt").read().splitlines()
 
 def check_period(barcode: str, period: int) -> bool:
@@ -14,12 +16,7 @@ def check_period(barcode: str, period: int) -> bool:
     return True
 
 def shortest_sequence(barcode: str) -> int:
-    period = 1
-    while True:
-        if check_period(barcode, period):
-            return period
-        else:
-            period += 1
+    return next(filter(lambda p: check_period(barcode, p), count(1)))
 
 def part_one(barcodes: list[str]) -> int:
     return sum(shortest_sequence(barcode) for barcode in barcodes)

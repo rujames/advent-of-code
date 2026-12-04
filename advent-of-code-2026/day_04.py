@@ -3,20 +3,10 @@ from itertools import count
 barcodes = open("inputs/04.txt").read().splitlines()
 
 def check_period(barcode: str, period: int) -> bool:
-    for offset in range(period):
-        colour = barcode[offset]
-        repetition = period + offset
-        while repetition < len(barcode):
-            other_colour = barcode[repetition]
-            if colour == "?" or other_colour == "?":
-                colour = max(colour, other_colour)
-            elif other_colour != colour:
-                return False
-            repetition += period
-    return True
+    return all(len(set(barcode[offset::period]) - {"?"}) <= 1 for offset in range(period))
 
 def shortest_sequence(barcode: str) -> int:
-    return next(filter(lambda p: check_period(barcode, p), count(1)))
+    return next(p for p in count(1) if check_period(barcode, p))
 
 def part_one(barcodes: list[str]) -> int:
     return sum(shortest_sequence(barcode) for barcode in barcodes)

@@ -5,18 +5,18 @@ buttons = [m.group(1) for m in re.finditer(r"\[([^\]]*)\]", open("inputs/05.txt"
 
 def press(display: str, button: str) -> str:
     next_display = display
-    match list(button):
-        case [digit]:
+    match button, list(button):
+        case _, [digit]:
             next_display = display + digit if display != "0" else digit
-        case ["*", digit]:
+        case _, ["*", digit]:
             next_display = str(int(display) * int(digit))
-        case ["/", digit]:
+        case _, ["/", digit]:
             next_display = str(int(display) // int(digit))
-        case [digit, "-", ">", replacement]:
+        case _, [digit, "-", ">", replacement]:
             next_display = display.replace(digit, replacement)
-        case ["o", "c", "t"]:
+        case "oct", _:
             next_display = oct(int(display))[2:]
-        case ["b", "k", "s", "p"]:
+        case "bksp", _:
             next_display = display[:-1] or "0"
     return next_display if len(next_display) < 5 else display
 

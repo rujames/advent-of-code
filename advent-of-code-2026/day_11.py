@@ -1,6 +1,7 @@
 import re
 from dataclasses import dataclass
 from functools import reduce
+from math import inf
 from typing import Literal
 
 
@@ -82,10 +83,63 @@ def part_one(instructions: list[Instruction]) -> int:
     return reduce(lambda acc, inst: inst.apply(acc), instructions, 2026)
 
 
+@dataclass(frozen=True)
+class Interval:
+    start: int | float
+    end: int | float
+
+    def __add__(self, val: "Interval | int") -> "Interval":
+        if isinstance(val, int):
+            return Interval(self.start + val, self.end + val)
+        else:
+            return Interval(min(self.start, val.start), max(self.end, val.end))
+
+    def __sub__(self, val: int) -> "Interval":
+        return Interval(self.start - val, self.end - val)
+
+    def __rsub__(self, val: int) -> "Interval":
+        return Interval(val - self.end, val - self.start)
+
+    def __mul__(self, interval: "Interval") -> "Interval | None":
+        start = max(self.start, interval.start)
+        end = min(self.end, interval.end)
+        return Interval(start, end) if end >= start else None
+
+    def __len__(self) -> int | float:
+        return 1 + self.end - self.start
+
+    def backtrace(self, inst: Instruction) -> set["Interval"]:
+        action, condition = inst.action, inst.condition
+        applied = self - action.value if action.operation == "+" else action.value - self
+        if not condition:
+            return {applied}
+        elif condition.operation == "<":
+            left = Interval(-inf, condition.value-1) * applied
+            right = Interval(condition.value, inf) * self
+            return {i for i in {left, right} if i}
+        else:
+            left = Interval(-inf, condition.value) * self
+            right = Interval(condition.value+1, inf) * applied
+            return {i for i in {left, right} if i}
+
+
+def gather(intervals: set[Interval]) -> set[Interval]:
+    ungathered = {i for i in intervals if i}
+    gathered: set[Interval] = set()
+    while ungathered:
+        current = ungathered.pop()
+        intersects = {i for i in gathered if (current - 1) * i or (current + 1) * i}
+        gathered -= intersects
+        gathered |= {sum(intersects, current)}
+    return gathered
+        
+
 def part_two(instructions: list[Instruction]) -> int:
-     return len(reduce(lambda accs, inst: {p for acc in accs for p in inst.reverse(acc)}, reversed(instructions), {2026}))
+    intervals = {Interval(2026, 2026)}
+    for instruction in reversed(instructions):
+        intervals = gather({i for interval in intervals for i in interval.backtrace(instruction) if i})
+    return sum(len(i) for i in intervals)
 
 
 print(part_one(instructions))
 print(part_two(instructions))
-

@@ -20,7 +20,13 @@ class Action:
     def apply(self, acc: int) -> int:
         if self.operation == "+":
             return acc + self.value
-        if self.operation == "-":
+        else:
+            return self.value - acc
+
+    def reverse(self, acc: int) -> int:
+        if self.operation == "+":
+            return acc - self.value
+        else:
             return self.value - acc
 
 
@@ -59,6 +65,15 @@ class Instruction:
             return acc
         return self.action.apply(acc)
 
+    def reverse(self, acc: int) -> set[int]:
+        previous = set()
+        changed = self.action.reverse(acc)
+        if not self.condition or self.condition.apply(changed):
+            previous.add(changed)
+        if self.condition and not self.condition.apply(acc):
+            previous.add(acc)
+        return previous
+
 
 instructions = [Instruction.from_str(l) for l in open("inputs/11.txt").read().splitlines()]
 
@@ -67,4 +82,10 @@ def part_one(instructions: list[Instruction]) -> int:
     return reduce(lambda acc, inst: inst.apply(acc), instructions, 2026)
 
 
+def part_two(instructions: list[Instruction]) -> int:
+     return len(reduce(lambda accs, inst: {p for acc in accs for p in inst.reverse(acc)}, reversed(instructions), {2026}))
+
+
 print(part_one(instructions))
+print(part_two(instructions))
+

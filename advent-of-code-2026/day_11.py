@@ -5,6 +5,35 @@ from math import inf
 from typing import Literal
 
 
+@dataclass(frozen=True)
+class Interval:
+    start: int | float
+    end: int | float
+
+    def __add__(self, val: "Interval | int") -> "Interval":
+        if isinstance(val, int):
+            return Interval(self.start + val, self.end + val)
+        else:
+            return Interval(min(self.start, val.start), max(self.end, val.end))
+
+    def __sub__(self, val: int) -> "Interval":
+        return Interval(self.start - val, self.end - val)
+
+    def __rsub__(self, val: int) -> "Interval":
+        return Interval(val - self.end, val - self.start)
+
+    def __mul__(self, interval: "Interval") -> "Interval | None":
+        start = max(self.start, interval.start)
+        end = min(self.end, interval.end)
+        return Interval(start, end) if end >= start else None
+
+    def __len__(self) -> int | float:
+        return 1 + self.end - self.start
+
+    def contains(self, val: int) -> bool:
+        return self.start <= val <= self.end
+
+
 @dataclass
 class Action:
     operation: Literal["+", "-"]
@@ -24,11 +53,11 @@ class Action:
         else:
             return self.value - acc
 
-    def reverse(self, acc: int) -> int:
+    def image(self, interval: Interval) -> Interval:
         if self.operation == "+":
-            return acc - self.value
+            return interval + self.value
         else:
-            return self.value - acc
+            return self.value - interval
 
 
 @dataclass
@@ -66,14 +95,19 @@ class Instruction:
             return acc
         return self.action.apply(acc)
 
-    def reverse(self, acc: int) -> set[int]:
-        previous = set()
-        changed = self.action.reverse(acc)
-        if not self.condition or self.condition.apply(changed):
-            previous.add(changed)
-        if self.condition and not self.condition.apply(acc):
-            previous.add(acc)
-        return previous
+    def image(self, interval: Interval) -> set[Interval]:
+        action, condition = self.action, self.condition
+        if condition:
+            intervals = set()
+            applied_window = interval * (Interval(-inf, condition.value-1) if condition.operation == "<" else Interval(condition.value+1, inf))
+            ignored_window = interval * (Interval(condition.value, inf) if condition.operation == "<" else Interval(-inf, condition.value))
+            if applied_window is not None:
+                intervals.add(action.image(applied_window))
+            if ignored_window is not None:
+                intervals.add(ignored_window)
+            return intervals
+        else:
+            return {action.image(interval)}
 
 
 instructions = [Instruction.from_str(l) for l in open("inputs/11.txt").read().splitlines()]
@@ -83,63 +117,12 @@ def part_one(instructions: list[Instruction]) -> int:
     return reduce(lambda acc, inst: inst.apply(acc), instructions, 2026)
 
 
-@dataclass(frozen=True)
-class Interval:
-    start: int | float
-    end: int | float
-
-    def __add__(self, val: "Interval | int") -> "Interval":
-        if isinstance(val, int):
-            return Interval(self.start + val, self.end + val)
-        else:
-            return Interval(min(self.start, val.start), max(self.end, val.end))
-
-    def __sub__(self, val: int) -> "Interval":
-        return Interval(self.start - val, self.end - val)
-
-    def __rsub__(self, val: int) -> "Interval":
-        return Interval(val - self.end, val - self.start)
-
-    def __mul__(self, interval: "Interval") -> "Interval | None":
-        start = max(self.start, interval.start)
-        end = min(self.end, interval.end)
-        return Interval(start, end) if end >= start else None
-
-    def __len__(self) -> int | float:
-        return 1 + self.end - self.start
-
-    def backtrace(self, inst: Instruction) -> set["Interval"]:
-        action, condition = inst.action, inst.condition
-        applied = self - action.value if action.operation == "+" else action.value - self
-        if not condition:
-            return {applied}
-        elif condition.operation == "<":
-            left = Interval(-inf, condition.value-1) * applied
-            right = Interval(condition.value, inf) * self
-            return {i for i in {left, right} if i}
-        else:
-            left = Interval(-inf, condition.value) * self
-            right = Interval(condition.value+1, inf) * applied
-            return {i for i in {left, right} if i}
-
-
-def gather(intervals: set[Interval]) -> set[Interval]:
-    ungathered = {i for i in intervals if i}
-    gathered: set[Interval] = set()
-    while ungathered:
-        current = ungathered.pop()
-        intersects = {i for i in gathered if (current - 1) * i or (current + 1) * i}
-        gathered -= intersects
-        gathered |= {sum(intersects, current)}
-    return gathered
-        
-
 def part_two(instructions: list[Instruction]) -> int:
-    intervals = {Interval(2026, 2026)}
-    for instruction in reversed(instructions):
-        intervals = gather({i for interval in intervals for i in interval.backtrace(instruction) if i})
-    return sum(len(i) for i in intervals)
-
+    intervals = {Interval(-inf, inf)}
+    for instruction in instructions:
+        intervals = [j for i in intervals for j in instruction.image(i)]
+    return sum(i.contains(2026) for i in intervals)
+    
 
 print(part_one(instructions))
 print(part_two(instructions))
